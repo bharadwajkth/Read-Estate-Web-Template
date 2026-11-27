@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2 } from 'lucide-react';
 
 interface ResilientImageProps {
@@ -8,15 +8,28 @@ interface ResilientImageProps {
   fallbackTitle?: string;
 }
 
+function normalizeAssetUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith('/src/assets/images/')) {
+    return url.replace('/src/assets/images/', '/images/');
+  }
+  return url;
+}
+
 export function ResilientImage({
   src,
   alt,
   className = 'w-full h-full object-cover',
   fallbackTitle,
 }: ResilientImageProps) {
+  const normalizedSrc = normalizeAssetUrl(src);
   const [failed, setFailed] = useState(false);
 
-  if (failed || !src) {
+  useEffect(() => {
+    setFailed(false);
+  }, [normalizedSrc]);
+
+  if (failed || !normalizedSrc) {
     return (
       <div
         className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-center p-6 text-center text-slate-300"
@@ -33,7 +46,7 @@ export function ResilientImage({
 
   return (
     <img
-      src={src}
+      src={normalizedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

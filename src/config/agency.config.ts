@@ -1,13 +1,13 @@
 import type { AgencySettings, PropertyInput } from '../types';
 
 export const DEFAULT_HERO_IMAGE =
-  '/src/assets/images/generic_hero_logistics_park_1794642465593.jpg';
+  '/images/generic_hero_logistics_park_1794642465593.jpg';
 
 export const TEMPLATE_PROPERTY_IMAGES: Record<string, string> = {
-  warehouse: '/src/assets/images/generic_warehouse_bays_1794642467180.jpg',
-  plot: '/src/assets/images/generic_industrial_land_1794642466626.jpg',
-  shed: '/src/assets/images/generic_manufacturing_shed_1794642468052.jpg',
-  commercial: '/src/assets/images/generic_commercial_office_1794642468025.jpg',
+  warehouse: '/images/generic_warehouse_bays_1794642467180.jpg',
+  plot: '/images/generic_industrial_land_1794642466626.jpg',
+  shed: '/images/generic_manufacturing_shed_1794642468052.jpg',
+  commercial: '/images/generic_commercial_office_1794642468025.jpg',
 };
 
 export const DEFAULT_AGENCY_SETTINGS: AgencySettings = {

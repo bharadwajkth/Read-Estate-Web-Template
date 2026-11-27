@@ -22,7 +22,7 @@ const testCatalog: Property[] = [
     address: 'Plot 14, Commerce Parkway',
     summary: '25,000 sq.ft dock-high logistics hub.',
     description: 'Details',
-    imageUrl: '/src/assets/images/generic_warehouse_bays_1794642467180.jpg',
+    imageUrl: '/images/generic_warehouse_bays_1794642467180.jpg',
     featured: true,
     specs: {
       areaSqFt: 25000,
@@ -48,7 +48,7 @@ const testCatalog: Property[] = [
     address: '1400 Main Boulevard',
     summary: '6,800 sq.ft showroom and office space.',
     description: 'Details',
-    imageUrl: '/src/assets/images/generic_commercial_office_1794642468025.jpg',
+    imageUrl: '/images/generic_commercial_office_1794642468025.jpg',
     featured: false,
     specs: {
       areaSqFt: 6800,
@@ -74,7 +74,7 @@ const testCatalog: Property[] = [
     address: 'Sector II, Westgate',
     summary: '1 Acre industrial land parcel.',
     description: 'Details',
-    imageUrl: '/src/assets/images/generic_industrial_land_1794642466626.jpg',
+    imageUrl: '/images/generic_industrial_land_1794642466626.jpg',
     featured: true,
     specs: {
       areaSqFt: 43560,
@@ -99,7 +99,7 @@ const testCatalog: Property[] = [
     address: 'Phase I',
     summary: 'Sold unit.',
     description: 'Sold.',
-    imageUrl: '/src/assets/images/generic_manufacturing_shed_1794642468052.jpg',
+    imageUrl: '/images/generic_manufacturing_shed_1794642468052.jpg',
     featured: false,
     specs: {
       areaSqFt: 9000,

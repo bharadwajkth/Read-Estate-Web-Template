@@ -120,6 +120,16 @@ function ensureStoreLoaded(): DataStoreSchema {
       persistStore(seed);
       return seed;
     }
+    let migrated = false;
+    for (const prop of parsed.properties) {
+      if (prop.imageUrl?.startsWith('/src/assets/images/')) {
+        prop.imageUrl = prop.imageUrl.replace('/src/assets/images/', '/images/');
+        migrated = true;
+      }
+    }
+    if (migrated) {
+      persistStore(parsed);
+    }
     return parsed;
   } catch {
     const seed = buildSeedStore();

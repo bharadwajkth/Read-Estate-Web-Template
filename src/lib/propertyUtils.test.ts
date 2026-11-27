@@ -23,7 +23,7 @@ const sampleProperties: Property[] = [
     address: 'Plot 14, Commerce Parkway, Metro City',
     summary: '25,000 sq.ft dock-high logistics hub.',
     description: 'Detailed logistics description.',
-    imageUrl: '/src/assets/images/generic_warehouse_bays_1794642467180.jpg',
+    imageUrl: '/images/generic_warehouse_bays_1794642467180.jpg',
     featured: true,
     specs: {
       areaSqFt: 25000,
@@ -49,7 +49,7 @@ const sampleProperties: Property[] = [
     address: 'Sector 2, Westgate, Metro City',
     summary: '1-acre corner industrial land parcel.',
     description: 'Detailed plot description.',
-    imageUrl: '/src/assets/images/generic_industrial_land_1794642466626.jpg',
+    imageUrl: '/images/generic_industrial_land_1794642466626.jpg',
     featured: false,
     specs: {
       areaSqFt: 43560,
@@ -73,7 +73,7 @@ const sampleProperties: Property[] = [
     address: 'Phase 1, Harbor Park, Metro City',
     summary: 'Already leased shed.',
     description: 'Leased.',
-    imageUrl: '/src/assets/images/generic_manufacturing_shed_1794642468052.jpg',
+    imageUrl: '/images/generic_manufacturing_shed_1794642468052.jpg',
     featured: false,
     specs: {
       areaSqFt: 12000,
