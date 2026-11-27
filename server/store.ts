@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_AGENCY_SETTINGS,
@@ -16,7 +17,7 @@ import type {
   PropertyInput,
   SecurityAuditReport,
 } from '../src/types';
-import { getSessionSecret, hashPassword } from './auth';
+import { getSessionSecret, hashPassword, verifyPassword } from './auth';
 
 interface StoredAdminRecord extends AdminSessionUser {
   passwordHash: string;
@@ -35,24 +36,84 @@ interface DataStoreSchema {
 export const DEMO_ADMIN_EMAIL = 'admin@example-realty.com';
 export const DEMO_ADMIN_PASSWORD = 'AdminTemplate@2026';
 
+let memoryStore: DataStoreSchema | null = null;
+let syncedEnvFingerprint: string | null = null;
+
+function isServerlessEnv(): boolean {
+  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+}
+
 function getDataDir(): string {
-  const configured = process.env.DATA_DIR?.trim() || './data';
-  return path.resolve(process.cwd(), configured);
+  const configured = process.env.DATA_DIR?.trim();
+  if (configured) {
+    return path.resolve(process.cwd(), configured);
+  }
+  if (isServerlessEnv()) {
+    return path.join(os.tmpdir(), 'meridian-realty-data');
+  }
+  return path.resolve(process.cwd(), './data');
 }
 
 function getStoreFilePath(): string {
   return path.join(getDataDir(), 'store.json');
 }
 
+function getConfiguredEnvAdmin(): { email: string | null; password: string | null } {
+  const rawEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const rawPass = process.env.ADMIN_INITIAL_PASSWORD?.trim();
+  const validEmail = rawEmail && rawEmail.includes('@') ? rawEmail : null;
+  const validPass =
+    rawPass && !rawPass.includes('replace-with') && rawPass.length >= 8 ? rawPass : null;
+  return { email: validEmail, password: validPass };
+}
+
+function syncEnvAdmin(store: DataStoreSchema): boolean {
+  const { email, password } = getConfiguredEnvAdmin();
+  const fingerprint = `${email || ''}:${password ? crypto.createHash('sha256').update(password).digest('hex').slice(0, 16) : ''}`;
+  if (!email && !password) return false;
+  if (syncedEnvFingerprint === fingerprint) return false;
+
+  const primary = store.admins[0];
+  let changed = false;
+
+  if (primary) {
+    if (email && primary.email.toLowerCase() !== email) {
+      primary.email = email;
+      changed = true;
+    }
+    if (password && !verifyPassword(password, primary.passwordHash)) {
+      primary.passwordHash = hashPassword(password);
+      primary.isDefaultDemoPassword = false;
+      primary.updatedAt = new Date().toISOString();
+      changed = true;
+    } else if (password && primary.isDefaultDemoPassword) {
+      primary.isDefaultDemoPassword = false;
+      changed = true;
+    }
+  } else {
+    store.admins.push({
+      id: 'admin-1',
+      email: email || DEMO_ADMIN_EMAIL,
+      name: 'Principal Broker',
+      role: 'Owner',
+      passwordHash: hashPassword(password || DEMO_ADMIN_PASSWORD),
+      isDefaultDemoPassword: !password,
+      updatedAt: new Date().toISOString(),
+    });
+    changed = true;
+  }
+
+  syncedEnvFingerprint = fingerprint;
+  return changed;
+}
+
 function buildSeedStore(): DataStoreSchema {
   const now = new Date().toISOString();
+  const { email, password } = getConfiguredEnvAdmin();
 
-  const initialEmail =
-    process.env.ADMIN_EMAIL?.trim().toLowerCase() || DEMO_ADMIN_EMAIL;
-  const envPass = process.env.ADMIN_INITIAL_PASSWORD?.trim();
-  const usingDemoPassword =
-    !envPass || envPass.includes('replace-with') || envPass.length < 8;
-  const initialPassword = usingDemoPassword ? DEMO_ADMIN_PASSWORD : envPass;
+  const initialEmail = email || DEMO_ADMIN_EMAIL;
+  const usingDemoPassword = !password;
+  const initialPassword = password || DEMO_ADMIN_PASSWORD;
 
   const properties: Property[] = INITIAL_PROPERTIES_SEED.map((item, idx) => ({
     ...item,
@@ -99,54 +160,61 @@ function buildSeedStore(): DataStoreSchema {
 }
 
 function ensureStoreLoaded(): DataStoreSchema {
-  const dir = getDataDir();
+  if (memoryStore) {
+    if (syncEnvAdmin(memoryStore)) {
+      persistStore(memoryStore);
+    }
+    return memoryStore;
+  }
+
   const filePath = getStoreFilePath();
 
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-
-  if (!fs.existsSync(filePath)) {
-    const seed = buildSeedStore();
-    persistStore(seed);
-    return seed;
-  }
-
   try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as DataStoreSchema;
-    if (!parsed.properties || !parsed.agency || !parsed.admins) {
-      const seed = buildSeedStore();
-      persistStore(seed);
-      return seed;
-    }
-    let migrated = false;
-    for (const prop of parsed.properties) {
-      if (prop.imageUrl?.startsWith('/src/assets/images/')) {
-        prop.imageUrl = prop.imageUrl.replace('/src/assets/images/', '/images/');
-        migrated = true;
+    if (fs.existsSync(filePath)) {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as DataStoreSchema;
+      if (parsed.properties && parsed.agency && parsed.admins) {
+        let migrated = false;
+        for (const prop of parsed.properties) {
+          if (prop.imageUrl?.startsWith('/src/assets/images/')) {
+            prop.imageUrl = prop.imageUrl.replace('/src/assets/images/', '/images/');
+            migrated = true;
+          }
+        }
+        if (syncEnvAdmin(parsed)) {
+          migrated = true;
+        }
+        memoryStore = parsed;
+        if (migrated) {
+          persistStore(parsed);
+        }
+        return parsed;
       }
     }
-    if (migrated) {
-      persistStore(parsed);
-    }
-    return parsed;
   } catch {
-    const seed = buildSeedStore();
-    persistStore(seed);
-    return seed;
+    // Fall through to seed store
   }
+
+  const seed = buildSeedStore();
+  memoryStore = seed;
+  persistStore(seed);
+  return seed;
 }
 
 function persistStore(store: DataStoreSchema): void {
-  const dir = getDataDir();
-  const filePath = getStoreFilePath();
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  memoryStore = store;
+  try {
+    const dir = getDataDir();
+    const filePath = getStoreFilePath();
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const tmpPath = `${filePath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch {
+    // On read-only serverless filesystems, keep state safely in memoryStore.
   }
-  const tmpPath = `${filePath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmpPath, filePath);
 }
 
 export function getAgencySettings(): AgencySettings {

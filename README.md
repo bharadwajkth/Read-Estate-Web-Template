@@ -31,3 +31,15 @@ A secure-by-default, full-stack web application and property management dashboar
    npm run build
    npm start
    ```
+
+## Deploying on Vercel
+
+This repository includes `vercel.json` and `api/index.ts` so Vercel serves the static Vite build alongside the Express `/api/*` serverless backend automatically.
+
+Before signing into `/admin` on Vercel, add these Environment Variables in **Vercel Project Settings -> Environment Variables** and redeploy:
+
+- `SESSION_SECRET` — strong random 32+ byte hex secret (required so signed sessions remain valid across serverless instances)
+- `ADMIN_EMAIL` — your agent portal login email
+- `ADMIN_INITIAL_PASSWORD` — your agent portal password (minimum 8 characters)
+- `GEMINI_API_KEY` — optional Gemini API key for the AI Property Advisor chatbot
+

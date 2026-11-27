@@ -113,23 +113,69 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
   return result;
 }
 
-export function setSessionCookie(res: Response, token: string): void {
-  const isProd = process.env.NODE_ENV === 'production';
-  res.cookie(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProd,
-    maxAge: SESSION_TTL_MS,
-    path: '/',
-  });
+export function isHttpsRequest(req: Request): boolean {
+  if (req.secure) return true;
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  if (typeof forwardedProto === 'string') {
+    return forwardedProto.split(',')[0].trim().toLowerCase() === 'https';
+  }
+  if (Array.isArray(forwardedProto) && forwardedProto.length > 0) {
+    return forwardedProto[0].split(',')[0].trim().toLowerCase() === 'https';
+  }
+  return false;
 }
 
-export function clearSessionCookie(res: Response): void {
-  res.clearCookie(SESSION_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-  });
+export function serializeSessionCookie(
+  value: string,
+  options: { secure: boolean; maxAgeSec: number }
+): string {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${options.maxAgeSec}`,
+  ];
+  if (options.secure) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  return parts.join('; ');
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const secure = isHttpsRequest(req);
+  const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
+  res.append('Set-Cookie', serializeSessionCookie(token, { secure, maxAgeSec }));
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const secure = isHttpsRequest(req);
+  res.append('Set-Cookie', serializeSessionCookie('', { secure, maxAgeSec: 0 }));
+}
+
+export function verifySameOrigin(req: Request): boolean {
+  const method = req.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return true;
+  }
+  const originHeader = req.headers.origin;
+  if (!originHeader) {
+    return true;
+  }
+  const forwardedHost = req.headers['x-forwarded-host'];
+  const rawHost =
+    (typeof forwardedHost === 'string' ? forwardedHost.split(',')[0].trim() : '') ||
+    req.headers.host ||
+    '';
+  if (!rawHost) return false;
+
+  try {
+    const parsedOrigin = new URL(originHeader);
+    return parsedOrigin.host.toLowerCase() === rawHost.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -141,6 +187,10 @@ export function requireAuth(
   res: Response,
   next: NextFunction
 ): void {
+  if (!verifySameOrigin(req)) {
+    res.status(403).json({ error: 'Cross-origin request rejected.' });
+    return;
+  }
   const cookies = parseCookies(req.headers.cookie);
   const token = cookies[SESSION_COOKIE_NAME];
   const { secret } = getSessionSecret();

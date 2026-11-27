@@ -87,22 +87,34 @@ export function AdminPortal({
     setCorridorsInput(agency.corridors.join(', '));
   }, [agency]);
 
+  async function safeParseJson<T>(res: Response): Promise<T | null> {
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      return null;
+    }
+    try {
+      return (await res.json()) as T;
+    } catch {
+      return null;
+    }
+  }
+
   const loadDashboardData = useCallback(async () => {
     setDashboardLoading(true);
     try {
       const [propsRes, inqRes, auditRes] = await Promise.all([
-        fetch('/api/properties?includeAll=true'),
-        fetch('/api/inquiries'),
-        fetch('/api/security-audit'),
+        fetch('/api/properties?includeAll=true', { credentials: 'same-origin' }),
+        fetch('/api/inquiries', { credentials: 'same-origin' }),
+        fetch('/api/security-audit', { credentials: 'same-origin' }),
       ]);
 
       if (propsRes.ok) {
-        const pData = await propsRes.json();
-        setAdminProperties(pData.properties || []);
+        const pData = await safeParseJson<{ properties?: Property[] }>(propsRes);
+        setAdminProperties(pData?.properties || []);
       }
       if (inqRes.ok) {
-        const iData = await inqRes.json();
-        const list: Inquiry[] = iData.inquiries || [];
+        const iData = await safeParseJson<{ inquiries?: Inquiry[] }>(inqRes);
+        const list: Inquiry[] = iData?.inquiries || [];
         setInquiries(list);
         const notes: Record<string, string> = {};
         for (const item of list) {
@@ -111,8 +123,8 @@ export function AdminPortal({
         setNoteDrafts(notes);
       }
       if (auditRes.ok) {
-        const aData = await auditRes.json();
-        setAuditReport(aData.report || null);
+        const aData = await safeParseJson<{ report?: SecurityAuditReport }>(auditRes);
+        setAuditReport(aData?.report || null);
       }
     } finally {
       setDashboardLoading(false);
@@ -122,14 +134,23 @@ export function AdminPortal({
   useEffect(() => {
     async function checkSession() {
       try {
-        const res = await fetch('/api/auth/me');
-        const data = await res.json();
-        setDemoMode(Boolean(data.demoMode));
-        setDemoEmail(data.demoEmail || null);
-        if (data.authenticated && data.user) {
-          setUser(data.user);
-          await loadDashboardData();
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        const data = await safeParseJson<{
+          authenticated?: boolean;
+          user?: AdminSessionUser | null;
+          demoMode?: boolean;
+          demoEmail?: string | null;
+        }>(res);
+        if (res.ok && data) {
+          setDemoMode(Boolean(data.demoMode));
+          setDemoEmail(data.demoEmail || null);
+          if (data.authenticated && data.user) {
+            setUser(data.user);
+            await loadDashboardData();
+          }
         }
+      } catch {
+        // Leave user unauthenticated when session check cannot reach backend
       } finally {
         setAuthLoading(false);
       }
@@ -149,12 +170,27 @@ export function AdminPortal({
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
-      const data = await res.json();
+      const data = await safeParseJson<{
+        user?: AdminSessionUser;
+        demoMode?: boolean;
+        error?: string;
+      }>(res);
+      if (!data) {
+        setLoginError(
+          `Sign-in service returned an unexpected response (HTTP ${res.status}). Ensure API routes are deployed and environment variables are configured.`
+        );
+        return;
+      }
       if (!res.ok) {
         setLoginError(data.error || 'Authentication failed.');
+        return;
+      }
+      if (!data.user) {
+        setLoginError('Authentication response was incomplete. Please try again.');
         return;
       }
       setUser(data.user);
@@ -162,14 +198,14 @@ export function AdminPortal({
       setLoginPassword('');
       await loadDashboardData();
     } catch {
-      setLoginError('Network error while signing in.');
+      setLoginError('Unable to reach the sign-in server. Check your connection and try again.');
     } finally {
       setLoggingIn(false);
     }
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     setUser(null);
     setAdminProperties([]);
     setInquiries([]);
@@ -187,12 +223,13 @@ export function AdminPortal({
 
     const res = await fetch(endpoint, {
       method,
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
+    const data = await safeParseJson<{ error?: string }>(res);
     if (!res.ok) {
-      throw new Error(data.error || 'Failed to save listing.');
+      throw new Error(data?.error || `Failed to save listing (HTTP ${res.status}).`);
     }
     await loadDashboardData();
     await onPropertiesChanged();
@@ -201,6 +238,7 @@ export function AdminPortal({
   async function handleQuickStatusChange(propId: string, nextStatus: PropertyStatus) {
     const res = await fetch(`/api/properties/${propId}`, {
       method: 'PATCH',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: nextStatus }),
     });
@@ -214,6 +252,7 @@ export function AdminPortal({
     if (!confirmDeleteProp) return;
     const res = await fetch(`/api/properties/${confirmDeleteProp.id}`, {
       method: 'DELETE',
+      credentials: 'same-origin',
     });
     if (res.ok) {
       setConfirmDeleteProp(null);
@@ -228,6 +267,7 @@ export function AdminPortal({
   ) {
     const res = await fetch(`/api/inquiries/${id}`, {
       method: 'PATCH',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
@@ -248,14 +288,15 @@ export function AdminPortal({
 
     const res = await fetch('/api/agency', {
       method: 'PUT',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...settingsForm,
         corridors: nextCorridors,
       }),
     });
-    const data = await res.json();
-    if (res.ok && data.agency) {
+    const data = await safeParseJson<{ agency?: AgencySettings }>(res);
+    if (res.ok && data?.agency) {
       onAgencyUpdated(data.agency);
       setSettingsSavedMsg('Agency template settings saved and published.');
       setTimeout(() => setSettingsSavedMsg(''), 3000);
@@ -274,17 +315,18 @@ export function AdminPortal({
 
     const res = await fetch('/api/auth/change-password', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword, newPassword }),
     });
-    const data = await res.json();
+    const data = await safeParseJson<{ error?: string; demoMode?: boolean }>(res);
     if (!res.ok) {
-      setPasswordError(data.error || 'Could not update password.');
+      setPasswordError(data?.error || `Could not update password (HTTP ${res.status}).`);
       return;
     }
     setCurrentPassword('');
     setNewPassword('');
-    setDemoMode(Boolean(data.demoMode));
+    setDemoMode(Boolean(data?.demoMode));
     setPasswordMessage('Admin password updated securely.');
     await loadDashboardData();
   }
