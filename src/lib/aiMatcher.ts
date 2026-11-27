@@ -1,4 +1,4 @@
-import type { AgencySettings, Property, PropertyCategory, TransactionType } from '../types';
+import type { AgencySettings, Property, PropertyCategory, TransactionType } from '../types.js';
 
 export interface ChatTurn {
   role: 'user' | 'assistant';

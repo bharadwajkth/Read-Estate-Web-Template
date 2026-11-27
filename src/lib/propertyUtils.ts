@@ -4,7 +4,7 @@ import type {
   PropertyCategory,
   PropertyInput,
   TransactionType,
-} from '../types';
+} from '../types.js';
 
 export interface PropertyFilterOptions {
   search: string;

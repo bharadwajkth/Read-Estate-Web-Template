@@ -14,8 +14,8 @@ import {
   verifySameOrigin,
   verifySessionToken,
   type AuthenticatedRequest,
-} from './auth';
-import { generatePropertyAdvisorReply } from './aiAdvisor';
+} from './auth.js';
+import { generatePropertyAdvisorReply } from './aiAdvisor.js';
 import {
   createInquiry,
   createProperty,
@@ -31,12 +31,12 @@ import {
   updateAgencySettings,
   updateInquiry,
   updateProperty,
-} from './store';
+} from './store.js';
 import {
   validateInquiryInput,
   validatePropertyInput,
-} from '../src/lib/propertyUtils';
-import type { InquiryStatus, PropertyInput } from '../src/types';
+} from '../src/lib/propertyUtils.js';
+import type { InquiryStatus, PropertyInput } from '../src/types.js';
 
 function isSafeImageUrl(url: unknown): boolean {
   if (typeof url !== 'string') return false;

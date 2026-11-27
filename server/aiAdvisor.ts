@@ -5,8 +5,8 @@ import {
   rankSuitableProperties,
   type AdvisorResponse,
   type ChatTurn,
-} from '../src/lib/aiMatcher';
-import type { AgencySettings, Property } from '../src/types';
+} from '../src/lib/aiMatcher.js';
+import type { AgencySettings, Property } from '../src/types.js';
 
 function createGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();

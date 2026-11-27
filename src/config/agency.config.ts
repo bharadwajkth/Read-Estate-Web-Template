@@ -1,4 +1,4 @@
-import type { AgencySettings, PropertyInput } from '../types';
+import type { AgencySettings, PropertyInput } from '../types.js';
 
 export const DEFAULT_HERO_IMAGE =
   '/images/generic_hero_logistics_park_1794642465593.jpg';

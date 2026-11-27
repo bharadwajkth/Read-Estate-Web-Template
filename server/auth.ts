@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import type { AdminSessionUser } from '../src/types';
+import type { AdminSessionUser } from '../src/types.js';
 
 export const SESSION_COOKIE_NAME = 'sk_agency_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days

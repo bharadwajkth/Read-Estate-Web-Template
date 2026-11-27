@@ -10,8 +10,8 @@ import {
   verifyPassword,
   verifySameOrigin,
   verifySessionToken,
-} from './auth';
-import { createApiApp } from './app';
+} from './auth.js';
+import { createApiApp } from './app.js';
 
 test('hashPassword and verifyPassword validate matching passwords and reject wrong ones', () => {
   const hash = hashPassword('StrongIndustrialPass#2026');

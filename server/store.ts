@@ -5,8 +5,8 @@ import path from 'node:path';
 import {
   DEFAULT_AGENCY_SETTINGS,
   INITIAL_PROPERTIES_SEED,
-} from '../src/config/agency.config';
-import { formatInrPrice } from '../src/lib/propertyUtils';
+} from '../src/config/agency.config.js';
+import { formatInrPrice } from '../src/lib/propertyUtils.js';
 import type {
   AdminSessionUser,
   AgencySettings,
@@ -16,8 +16,8 @@ import type {
   Property,
   PropertyInput,
   SecurityAuditReport,
-} from '../src/types';
-import { getSessionSecret, hashPassword, verifyPassword } from './auth';
+} from '../src/types.js';
+import { getSessionSecret, hashPassword, verifyPassword } from './auth.js';
 
 interface StoredAdminRecord extends AdminSessionUser {
   passwordHash: string;
