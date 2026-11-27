@@ -1,6 +1,6 @@
 {
-  "name": "Sai Krupa Real Estate",
-  "description": "Industrial and commercial real estate portfolio, site visit inquiry portal, and secure property management dashboard for Sai Krupa Real Estate in Hubballi, Karnataka.",
+  "name": "Meridian Industrial Realty",
+  "description": "Industrial and commercial real estate portfolio template with AI property advisor, site visit inquiry portal, and secure property management dashboard.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
